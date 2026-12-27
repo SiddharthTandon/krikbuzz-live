@@ -1,0 +1,41 @@
+# G1 demo: two app instances behind nginx, sharing Postgres and Redis.
+#   docker compose up --build    then open http://localhost:8080
+#   npm run load -- http://localhost:8080 50 10
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: krikbuzz
+      POSTGRES_DB: krikbuzz
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 2s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+  app1: &app
+    build: .
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+    environment:
+      DATABASE_URL: postgres://postgres:krikbuzz@postgres:5432/krikbuzz?sslmode=disable
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: compose-only-secret
+      INSTANCE_ID: app1
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  app2:
+    <<: *app
+    environment:
+      DATABASE_URL: postgres://postgres:krikbuzz@postgres:5432/krikbuzz?sslmode=disable
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: compose-only-secret
+      INSTANCE_ID: app2
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  nginx:
+    image: nginx:1.27-alpine
+    ports: ["8080:80"]
+    volumes: ["./deploy/nginx.conf:/etc/nginx/nginx.conf:ro"]
+    depends_on: [app1, app2]
