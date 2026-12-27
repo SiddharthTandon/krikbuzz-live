@@ -14,6 +14,7 @@
     "build": "vite build --config client/vite.config.ts && esbuild server/index.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/server.js",
     "start": "node dist/server.js",
     "test": "vitest run",
+    "test:pg": "vitest run --no-file-parallelism",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "load": "tsx scripts/load-ws.ts"
   },

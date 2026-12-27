@@ -1,12 +1,22 @@
+import pg from "pg";
 import { WebSocket } from "ws";
 import request from "supertest";
 import { start, type StartOptions } from "../server/start";
 
 export type App = Awaited<ReturnType<typeof start>>;
 
-/** A full server on a random port with an in-memory Postgres (PGlite) and a paused simulator. */
-export function boot(opts: StartOptions = {}) {
-  return start({ port: 0, databaseUrl: undefined, redisUrl: undefined, simAutostart: false, jwtSecret: "test-secret", clientDir: "nowhere", ...opts });
+// Set TEST_DATABASE_URL to run the suite against a real Postgres (npm run test:pg). It is wiped on every boot.
+const TEST_DB = process.env.TEST_DATABASE_URL || undefined;
+
+/** A full server on a random port with a paused simulator, on an in-memory Postgres (PGlite) or TEST_DATABASE_URL. */
+export async function boot(opts: StartOptions = {}) {
+  if (TEST_DB) {
+    const c = new pg.Client({ connectionString: TEST_DB });
+    await c.connect();
+    await c.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
+    await c.end();
+  }
+  return start({ port: 0, databaseUrl: TEST_DB, redisUrl: undefined, simAutostart: false, jwtSecret: "test-secret", clientDir: "nowhere", ...opts });
 }
 
 export async function tokenFor(app: App, email: string, password: string) {
