@@ -57,7 +57,9 @@ function gemini(key: string, model: string): Provider {
           contents: [{ role: "user", parts: [{ text: r.user }] }],
           generationConfig: {
             temperature: r.temperature ?? 0.7,
-            maxOutputTokens: r.maxTokens ?? 120,
+            // Gemini 3+ models always think a little, and thinking tokens count against
+            // maxOutputTokens, so leave headroom or a short reply can come back empty.
+            maxOutputTokens: (r.maxTokens ?? 120) + (model.includes("2.5") ? 0 : 512),
             ...(r.json ? { responseMimeType: "application/json" } : {}),
             ...(model.includes("2.5") ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
           },
