@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ground: #0b0f19;
+  --color-surface: #121826;
+  --color-surface-2: #19212f;
+  --color-line: #263044;
+  --color-ink: #f2f5fa;
+  --color-muted: #a3aec2;
+  --color-amber: #ffb627;
+  --color-amber-ink: #1b1300;
+  --color-live: #d62f3e;
+  --color-four: #2563eb;
+  --color-six: #8b5cf6;
+  --color-dot: #222b3b;
+  --color-mint: #7ee2b8;
+  --font-display: "Barlow Condensed", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
+html {
+  background: var(--color-ground);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  margin: 0;
+  min-height: 100dvh;
+}
+:focus-visible {
+  outline: 2px solid var(--color-amber);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.num {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+@keyframes pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.pop { animation: pop 380ms ease-out; }
+@keyframes shimmer {
+  0% { background-position: -200px 0; }
+  100% { background-position: 200px 0; }
+}
+.skeleton {
+  background: linear-gradient(90deg, #19212f 0px, #222b3b 80px, #19212f 160px);
+  background-size: 400px 100%;
+  animation: shimmer 1.2s infinite linear;
+  border-radius: 8px;
+}
+@keyframes blink { 50% { opacity: 0.35; } }
+.live-dot { animation: blink 1.4s infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .pop, .skeleton, .live-dot { animation: none; }
+}
