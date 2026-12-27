@@ -1,5 +1,8 @@
-// LLM access with a deadline, a provider chain (Groq, then Gemini) and a daily
-// call budget. Returns null instead of throwing: every caller has a fallback.
+// LLM access with a deadline, a provider chain (Groq, then Gemini), a daily call
+// budget and a per-minute cap. Returns null instead of throwing: every caller has a
+// fallback. Low-priority calls (commentary) only use half the per-minute cap and 70%
+// of the daily budget, and pause for a minute after a 429, so Ask and chat moderation
+// always have room on a free tier.
 import type { Config } from "../config";
 
 export interface LlmRequest {
@@ -9,6 +12,7 @@ export interface LlmRequest {
   maxTokens?: number;
   temperature?: number;
   timeoutMs?: number; // total deadline across providers
+  priority?: "high" | "low"; // default high
 }
 
 export interface Llm {
@@ -72,13 +76,15 @@ function gemini(key: string, model: string): Provider {
   };
 }
 
-export function createLlm(cfg: Pick<Config, "groq" | "gemini" | "llmDailyBudget">): Llm {
+export function createLlm(cfg: Pick<Config, "groq" | "gemini" | "llmDailyBudget" | "llmRpm">): Llm {
   const providers: Provider[] = [];
   if (cfg.groq.key) providers.push(groq(cfg.groq.key, cfg.groq.model));
   if (cfg.gemini.key) providers.push(gemini(cfg.gemini.key, cfg.gemini.model));
   let day = new Date().toISOString().slice(0, 10);
   let used = 0;
   let lastLog = 0;
+  let recent: number[] = []; // call times in the last minute
+  let lowPausedUntil = 0; // set after a 429
 
   return {
     enabled: () => providers.length > 0 && used < cfg.llmDailyBudget,
@@ -89,6 +95,11 @@ export function createLlm(cfg: Pick<Config, "groq" | "gemini" | "llmDailyBudget"
         used = 0;
       }
       if (providers.length === 0 || used >= cfg.llmDailyBudget) return null;
+      const now = Date.now();
+      recent = recent.filter((t) => now - t < 60_000);
+      if (req.priority === "low") {
+        if (now < lowPausedUntil || recent.length >= Math.floor(cfg.llmRpm / 2) || used >= cfg.llmDailyBudget * 0.7) return null;
+      } else if (recent.length >= cfg.llmRpm) return null;
       const deadline = Date.now() + (req.timeoutMs ?? 2500);
       for (const p of providers) {
         const left = deadline - Date.now();
@@ -97,9 +108,11 @@ export function createLlm(cfg: Pick<Config, "groq" | "gemini" | "llmDailyBudget"
         const timer = setTimeout(() => ctl.abort(), left);
         try {
           used += 1;
+          recent.push(Date.now());
           const out = (await p.call(req, ctl.signal))?.trim();
           if (out) return out;
         } catch (e) {
+          if (/\b429\b/.test((e as Error).message)) lowPausedUntil = Date.now() + 60_000;
           if (Date.now() - lastLog > 60_000) {
             lastLog = Date.now();
             console.warn(`[llm] ${p.name} failed: ${(e as Error).message}`);

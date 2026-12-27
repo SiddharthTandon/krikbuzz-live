@@ -178,7 +178,7 @@ export function directAnswer(question: string, s: MatchState, balls: BallCore[] 
     const bowl = p.bestBowler && p.bestBowler.wkts > 0 ? ` Best bowling: ${p.bestBowler.name} (${p.bestBowler.team}) ${p.bestBowler.wkts} for ${p.bestBowler.runs}.` : "";
     return `In the previous match (loop ${p.cycle}): ${resultLine(p)}.${star}${bowl}`;
   }
-  if (/(other|next) (match|game|loop|season)|yesterday|last year|history|all[- ]time|career|\brecords?\b/.test(q)) return null;
+  if (/(other|next) (match|game|loop|season)|yesterday|last year|history|all[- ]time|career|\brecords?\b|\b(19|20)\d{2}\b|world cup|\bipl\b|\bodi\b|test match|t20i|international/.test(q)) return null;
 
   const situation = () => {
     if (s.result) return `${s.result}.`;

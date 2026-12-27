@@ -107,7 +107,7 @@ The LLM paths are covered by tests with a fake model. Check them against real Gr
 5. **Check it:** open the link in an incognito window, then run `npm run load -- https://<app> 50 10`.
 6. **Optional, for two instances:** add `REDIS_URL` (Redis Cloud or Upstash).
 
-Free-tier limits change. Check Render's monthly hours, Supabase's pause policy and Groq's daily request limit before relying on them. The app caps LLM calls with `LLM_DAILY_BUDGET` and only writes AI commentary while someone is watching.
+Free-tier limits change. Check Render's monthly hours, Supabase's pause policy and Groq's daily request limit before relying on them. The app caps LLM calls with `LLM_DAILY_BUDGET` (default 1000 a day) and `LLM_RPM` (default 10 a minute). AI commentary runs only for wickets and boundaries while someone is watching, gets half the per-minute cap and 70% of the daily budget, and pauses for a minute after a rate-limit error, so Ask and chat moderation always have room.
 
 ## Tests
 
@@ -121,7 +121,7 @@ By default the tests use an in-memory Postgres (PGlite). To run the same suite a
 TEST_DATABASE_URL=postgres://postgres:pass@127.0.0.1:5432/krikbuzz npm run test:pg
 ```
 
-46 tests in five files:
+48 tests in five files:
 
 - `tests/engine.test.ts`: 200 simulated matches respect overs, bowler limits and totals. Replaying stored balls rebuilds identical state. Prediction scoring and windows.
 - `tests/api.test.ts`: the required contract against a real server and database. Auth and roles, `balls?since`, scorecard correctness, prediction locking, duplicates and scoring, chat limits and moderation, Ask grounding and refusal.
@@ -137,5 +137,6 @@ TEST_DATABASE_URL=postgres://postgres:pass@127.0.0.1:5432/krikbuzz npm run test:
 | 23 Dec | Claude (Claude Code) | Generated the first version of the engine, server, React app, tests, load test and docs | Ran the test suite, a 50-client load test, a two-instance Redis failover test, and clicked through every screen on mobile and desktop |
 | 26 Dec | Claude (Claude Code) | Stress-tested "Ask the match" with about 110 questions; fixed wrong answers (highest partnership, powerplay, most expensive over, bowler shown after the match ended) and added about 25 question types | Reviewed every answer in three match states with `scripts/probe-ask.ts`, added tests that recompute each answer from the raw balls, checked answers through the live API |
 | 26 Dec | Claude (Claude Code) | Added the match hub from a screenshot of a big score site's home page: live-scores strip, results archive and `GET /results`, points table, generated top stories, Graphs tab (runs per over, worm), feed filter, partnerships, squads, Ask about earlier loops | Tests that recompute each feature from the raw balls; chart colours run through a colour-blind palette check; clicked through every new screen on phone, tablet and desktop widths with three finished loops |
+| 27 Dec | Claude (Claude Code) | Deployed to Render + Supabase. Found from the live logs that `gemini-2.5-flash` had been shut down (404) and that per-ball commentary hit the free tier's rate limit (429), starving Ask. Switched to `gemini-3.5-flash-lite`, added a per-minute cap with priorities and a 429 back-off, limited AI commentary to wickets and boundaries, and made Ask refuse questions about real-world matches (a 2011 World Cup question had returned this match's score) | 50-client WebSocket test on the live link; watched live commentary sources; asked the live API; tests for the rate limiter and the new refusals; full suite also run against a real Postgres 17 |
 
 Keep adding rows as you change things: which tool, what it produced, and how you verified it.

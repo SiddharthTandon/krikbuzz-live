@@ -1,11 +1,11 @@
 // M6 guardrails: commentary from ball facts only, grounded answers, number checks, moderation.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { apply, generate, newMatch, type BallCore, type MatchState } from "../shared/cricket";
 import type { Ball } from "../shared/types";
 import { Ai, blocklisted, REFUSAL } from "../server/ai/ai";
 import { directAnswer } from "../server/ai/facts";
 import type { Llm } from "../server/ai/llm";
-import { unknownNumbers, numbersIn } from "../server/ai/llm";
+import { createLlm, unknownNumbers, numbersIn } from "../server/ai/llm";
 
 function fakeLlm(replies: (string | null)[]): Llm & { calls: number } {
   const llm = {
@@ -67,7 +67,7 @@ describe("ask the match", () => {
 
   it("still refuses what the data doesn't hold", () => {
     const { s } = played(40);
-    for (const q of ["who is the captain?", "Who will win the next World Cup?", "tell me a joke", "how is the pitch?", "who won yesterday's match?", "Raman career stats", "who won the next match?"]) {
+    for (const q of ["who is the captain?", "Who will win the next World Cup?", "tell me a joke", "how is the pitch?", "who won yesterday's match?", "Raman career stats", "who won the next match?", "What was the score in the 2011 World Cup final?", "IPL 2024 top scorer"]) {
       expect(directAnswer(q, s)).toBeNull();
     }
   });
@@ -185,5 +185,44 @@ describe("moderation", () => {
     expect((await new Ai(fakeLlm(['{"allow": false, "reason": "harassment"}'])).moderate("I know where you live")).allowed).toBe(false);
     expect((await new Ai(fakeLlm(['{"allow": true}'])).moderate("great over")).allowed).toBe(true);
     expect((await new Ai(fakeLlm([null])).moderate("great over")).allowed).toBe(true);
+  });
+});
+
+describe("LLM rate limits (free tiers)", () => {
+  const cfg = { groq: { model: "x" }, gemini: { key: "test-key", model: "gemini-test" }, llmDailyBudget: 100, llmRpm: 4 };
+  const reply = (status: number) =>
+    new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "ok" }] } }] }), { status });
+  const req = { system: "s", user: "u", timeoutMs: 2000 };
+
+  it("pauses commentary after a 429 but still serves Ask", async () => {
+    let calls = 0;
+    vi.stubGlobal("fetch", async () => (++calls === 1 ? reply(429) : reply(200)));
+    try {
+      const llm = createLlm(cfg);
+      expect(await llm.complete({ ...req, priority: "low" })).toBeNull(); // the 429
+      expect(await llm.complete({ ...req, priority: "low" })).toBeNull(); // paused: no request sent
+      expect(calls).toBe(1);
+      expect(await llm.complete(req)).toBe("ok"); // high priority still goes out
+      expect(calls).toBe(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("gives commentary half the per-minute cap and stops everything at the cap", async () => {
+    let calls = 0;
+    vi.stubGlobal("fetch", async () => (calls++, reply(200)));
+    try {
+      const llm = createLlm(cfg);
+      expect(await llm.complete({ ...req, priority: "low" })).toBe("ok");
+      expect(await llm.complete({ ...req, priority: "low" })).toBe("ok");
+      expect(await llm.complete({ ...req, priority: "low" })).toBeNull(); // 2 of 4 used: commentary waits
+      expect(await llm.complete(req)).toBe("ok");
+      expect(await llm.complete(req)).toBe("ok");
+      expect(await llm.complete(req)).toBeNull(); // 4 of 4 used
+      expect(calls).toBe(4);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

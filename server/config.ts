@@ -12,6 +12,7 @@ export interface Config {
   groq: { key?: string; model: string };
   gemini: { key?: string; model: string };
   llmDailyBudget: number;
+  llmRpm: number;
   admin: { email: string; password: string };
   fan: { email: string; password: string };
   clientDir: string;
@@ -33,7 +34,8 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     instanceId: env.INSTANCE_ID ?? randomBytes(4).toString("hex"),
     groq: { key: env.GROQ_API_KEY || undefined, model: env.GROQ_MODEL ?? "llama-3.1-8b-instant" },
     gemini: { key: env.GEMINI_API_KEY || undefined, model: env.GEMINI_MODEL ?? "gemini-3.5-flash-lite" },
-    llmDailyBudget: Number(env.LLM_DAILY_BUDGET ?? 12000),
+    llmDailyBudget: Number(env.LLM_DAILY_BUDGET ?? 1000),
+    llmRpm: Number(env.LLM_RPM ?? 10),
     admin: { email: env.ADMIN_EMAIL ?? "admin@krikbuzz.test", password: env.ADMIN_PASSWORD ?? "admin12345" },
     fan: { email: env.DEMO_FAN_EMAIL ?? "fan@krikbuzz.test", password: env.DEMO_FAN_PASSWORD ?? "fan12345" },
     clientDir: env.CLIENT_DIR ?? "dist/client",

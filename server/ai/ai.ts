@@ -87,6 +87,7 @@ export class Ai {
       maxTokens: 60,
       temperature: 0.9,
       timeoutMs: 2500,
+      priority: "low",
     });
     if (!raw) return fallback;
     const line = raw.split("\n")[0].replace(/^["'\s]+|["'\s]+$/g, "").slice(0, 180);

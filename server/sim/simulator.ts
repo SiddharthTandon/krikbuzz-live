@@ -175,9 +175,11 @@ export class Simulator {
     await commentary;
   }
 
-  /** AI line when someone is watching and the LLM isn't backed up; template line otherwise. */
+  /** AI line for wickets and boundaries while someone is watching and the LLM isn't backed up;
+   *  template line otherwise. One call per big moment keeps a free LLM tier from running dry. */
   private async commentary(ball: Ball) {
-    const useAi = this.d.hub.isWatched(this.d.matchId) && this.aiInFlight < 3;
+    const bigMoment = Boolean(ball.wicket) || ball.runs >= 4;
+    const useAi = bigMoment && this.d.hub.isWatched(this.d.matchId) && this.aiInFlight < 3;
     this.aiInFlight += 1;
     try {
       const { text, source } = await this.d.ai.commentary(ball, useAi);
