@@ -2,7 +2,7 @@
 
 A real-time cricket match centre. Every ball reaches every fan over WebSockets in under a second, a fan who drops off catches up on every missed ball in order, and the match comes alive with AI commentary, over-by-over predictions with a live leaderboard, moderated fan chat and "Ask the match".
 
-- **Live link:** _add your Render URL here_
+- **Live link:** https://krikbuzz-live-7okl.onrender.com (Render free tier, Singapore, with Supabase Postgres)
 - **Demo match:** id `demo`, a T20 between two fictional teams (Chennai Cyclones and Mumbai Monsoons). A ball every 2.5 s, looping forever.
 - **Architecture:** see [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -113,6 +113,12 @@ Free-tier limits change. Check Render's monthly hours, Supabase's pause policy a
 
 ```bash
 npm test
+```
+
+By default the tests use an in-memory Postgres (PGlite). To run the same suite against a real Postgres, which is wiped on every boot:
+
+```bash
+TEST_DATABASE_URL=postgres://postgres:pass@127.0.0.1:5432/krikbuzz npm run test:pg
 ```
 
 46 tests in five files:
